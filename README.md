@@ -3,6 +3,8 @@
 ทดลอง self-host **SonarQube Community Build** บน EC2 เครื่องเดียว + **GitHub Actions self-hosted runner** (label `sonar`) บนเครื่องเดียวกัน เพื่อให้ scan ไม่กินนาที GitHub Actions และไม่แตะ CI เดิม
 
 > **เพิ่ม repo ใหม่เข้า Sonar → ดู [docs/ADD-REPO.md](docs/ADD-REPO.md)** (runbook ทีละขั้น + ปัญหาที่เจอแล้ว)
+>
+> สร้างไฟล์ sonar ให้ repo อัตโนมัติ (รันที่ root ของ repo): `npx --yes github:Toptaab/iv-sonarqube init --dry-run` แล้วตัด `--dry-run` เพื่อเขียนจริง
 
 เวอร์ชันที่ pin ไว้ (เช็คเมื่อ 2026-12-11):
 

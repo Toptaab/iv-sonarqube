@@ -1,0 +1,16 @@
+{
+  "name": "iv-sonarqube",
+  "version": "0.1.0",
+  "description": "Self-hosted SonarQube trial kit + `iv-sonar init` to generate sonar files for a repo",
+  "private": true,
+  "bin": {
+    "iv-sonar": "bin/iv-sonar.js"
+  },
+  "files": [
+    "bin/"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "UNLICENSED"
+}

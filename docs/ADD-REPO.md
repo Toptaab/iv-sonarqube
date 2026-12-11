@@ -95,7 +95,23 @@ Repo → **Settings → Secrets and variables → Actions → New repository sec
 
 ### 4. ใส่ไฟล์ 2 ไฟล์ใน repo
 
-สร้าง branch ใหม่ เช่น `chore/sonarqube` แล้วเพิ่ม:
+**ใช้คำสั่งสร้างให้อัตโนมัติ** — รันที่ root ของ repo (บนเครื่องเรา ต้องมี Node ≥ 18):
+
+```bash
+git switch -c chore/sonarqube
+npx --yes github:Toptaab/iv-sonarqube init --dry-run   # ดูก่อนว่าจะเขียนอะไร ไม่แก้ไฟล์
+npx --yes github:Toptaab/iv-sonarqube init             # เขียนไฟล์จริง (ไฟล์ที่มีอยู่แล้วจะข้าม เว้นแต่ใส่ --force)
+```
+
+คำสั่งนี้ตรวจให้เอง: NestJS / Next.js / monorepo (`apps/*`, `packages/*`), package manager (lockfile + Dockerfile + `packageManager`), Node version (`.nvmrc` → `engines` → workflow เดิม → Dockerfile), Prisma, jest/vitest, script `test:cov`, โฟลเดอร์ `src`/`test` ที่มีจริง, ที่ออก `lcov.info` จาก jest config แล้วเขียน:
+- `sonar-project.properties` (projectKey `iv-<ชื่อ repo>`)
+- `.github/workflows/sonar.yml` (install → prisma generate → test พร้อม coverage → scan)
+
+ตัวเลือก: `--key iv-xxx` `--name "ชื่อ"` `--pm npm|pnpm|yarn` `--node 22` `--force` `--dir <path>`
+
+**อ่านไฟล์ที่ได้ก่อน commit เสมอ** โดยเฉพาะ warnings ที่พิมพ์ออกมา (เช่น มีหลาย lockfile, ไม่เจอ test runner, vitest ต้องมี `@vitest/coverage-v8`)
+
+ถ้าจะทำมือแทน ใช้ตัวอย่างด้านล่าง — สร้าง branch ใหม่ เช่น `chore/sonarqube` แล้วเพิ่ม:
 
 **`sonar-project.properties`** (root ของ repo) — `projectKey` ใช้รูปแบบ `iv-<repo>` โปรเจกต์ใน SonarQube จะถูกสร้างเองตอน scan ครั้งแรก
 
@@ -195,6 +211,5 @@ Vitest ต้องตั้ง `test.coverage.reporter: ['text-summary', 'lcov'
 - [ ] `git pull` ใน `/opt/iv-sonarqube`
 - [ ] ลง runner (`add-runner.sh` หรือทำมือ) → GitHub เห็น Idle
 - [ ] secrets `SONAR_TOKEN`, `SONAR_HOST_URL`
-- [ ] `sonar-project.properties` (`iv-<repo>`, paths ตรงของจริง)
-- [ ] `.github/workflows/sonar.yml` (node, package manager, prisma)
+- [ ] `npx --yes github:Toptaab/iv-sonarqube init` → อ่านไฟล์ที่ได้ (projectKey, paths, node, test command)
 - [ ] merge เข้า main → `EXECUTION SUCCESS` → Background Task Success → ดู Quality Gate
