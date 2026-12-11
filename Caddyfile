@@ -1,0 +1,5 @@
+# Automatic Let's Encrypt certificate for SONAR_DOMAIN (set in .env)
+{$SONAR_DOMAIN} {
+	encode gzip
+	reverse_proxy sonarqube:9000
+}

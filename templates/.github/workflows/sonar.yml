@@ -1,0 +1,63 @@
+# SonarQube analysis on the self-hosted runner (label: sonar).
+# Standalone file: does not touch existing CI. Non-blocking for now (continue-on-error).
+#
+# Repo setup:
+#   Secrets:   SONAR_TOKEN     (project analysis token from SonarQube)
+#              SONAR_HOST_URL  (http://localhost:9000 when the runner is on the SonarQube host)
+#   Variables: SONAR_BRANCH_PLUGIN = true   only if the server runs the community branch plugin
+#
+# Community Build analyses ONE branch per project. Without the plugin, only pushes to main are
+# scanned (a PR scan would overwrite main's results). With the plugin, PRs and develop are scanned too.
+#
+# SECURITY: never use a self-hosted runner on a PUBLIC repo. Fork PRs are skipped below anyway.
+
+name: SonarQube
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+concurrency:
+  group: sonar-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  sonar:
+    if: >-
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) &&
+      (vars.SONAR_BRANCH_PLUGIN == 'true' || github.ref == 'refs/heads/main')
+    runs-on: [self-hosted, sonar]
+    timeout-minutes: 30
+    continue-on-error: true # remove once the team trusts the gate
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # full history: blame + new-code detection
+
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: .nvmrc # or: node-version: 24
+          cache: npm # pnpm/yarn: change here and in the install step
+
+      - name: Install
+        run: npm ci
+
+      - name: Test with coverage (lcov)
+        run: npm test -- --coverage
+        continue-on-error: true # still scan when tests fail; coverage will just be lower
+
+      - name: SonarQube scan
+        uses: SonarSource/sonarqube-scan-action@v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+        # Later, to make the Quality Gate fail this job (and then drop continue-on-error above):
+        # with:
+        #   args: >
+        #     -Dsonar.qualitygate.wait=true
