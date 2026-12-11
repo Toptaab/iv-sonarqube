@@ -2,7 +2,7 @@
 # Standalone file: does not touch existing CI. Non-blocking for now (continue-on-error).
 #
 # Repo setup:
-#   Secrets:   SONAR_TOKEN     (project analysis token from SonarQube)
+#   Secrets:   SONAR_TOKEN     (Global Analysis Token = auto-creates projects, or a Project Analysis Token)
 #              SONAR_HOST_URL  (http://localhost:9000 when the runner is on the SonarQube host)
 #   Variables: SONAR_BRANCH_PLUGIN = true   only if the server runs the community branch plugin
 #
@@ -48,8 +48,12 @@ jobs:
       - name: Install
         run: npm ci
 
+      # Must run BEFORE the scan: Sonar only reads coverage/lcov.info, it does not run tests.
+      # NestJS projects ship "test:cov" (jest --coverage, writes coverage/lcov.info at the repo root).
       - name: Test with coverage (lcov)
-        run: npm test -- --coverage
+        run: |
+          if npm run | grep -q '^  test:cov$'; then npm run test:cov; else npm test -- --coverage; fi
+          test -f coverage/lcov.info || echo "::warning::coverage/lcov.info not found; check sonar.javascript.lcov.reportPaths"
         continue-on-error: true # still scan when tests fail; coverage will just be lower
 
       - name: SonarQube scan

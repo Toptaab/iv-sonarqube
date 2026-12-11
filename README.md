@@ -57,11 +57,14 @@ Outbound ปล่อยทั้งหมด (runner ต้องคุยก�
 
 ## 2. ติดตั้งเครื่อง
 
+Session Manager จะ login เป็น `ssm-user` ให้สลับเป็น root ก่อน แล้ววาง repo ไว้ที่ `/opt` (ไม่ใช่ home ของ ssm-user)
+
 ```bash
-sudo dnf install -y git   # Ubuntu: sudo apt-get install -y git
-git clone <repo นี้> ~/iv-sonarqube   # หรือ scp โฟลเดอร์ขึ้นไป
-cd ~/iv-sonarqube
-sudo bash scripts/setup-ec2.sh
+sudo -i
+dnf install -y git        # Amazon Linux 2023 ไม่มี git มาให้ (Ubuntu: apt-get install -y git)
+git clone https://github.com/Toptaab/iv-sonarqube.git /opt/iv-sonarqube
+cd /opt/iv-sonarqube
+bash scripts/setup-ec2.sh
 ```
 
 สคริปต์ทำ: Docker + compose plugin, `vm.max_map_count=524288`, `fs.file-max=131072`, swap 4 GB (`SWAP_GB=0` เพื่อข้าม), user `gha` + `/opt/gha-runners`
@@ -95,34 +98,40 @@ SONAR_ADMIN_TOKEN=squ_xxx bash scripts/setup-quality-gate.sh
 
 ตั้ง **New Code definition** = "Previous version" หรือ "Number of days: 30" (Administration → Configuration → New Code) ให้เหมาะกับโปรเจกต์
 
-## 5. สร้างโปรเจกต์ + token
+## 5. Token สำหรับ scan
 
-ต่อ repo:
-1. Projects → Create project → **Local project** → ตั้ง Project key (เช่น `client-app-api`) → main branch = `main`
-2. Analysis method → **With GitHub Actions** หรือ Locally → Generate **Project analysis token** → เก็บไว้
+**แนะนำ: Global Analysis Token ตัวเดียวใช้ทุก repo** — My Account → Security → Generate Tokens → Type **Global Analysis Token** (สร้างด้วย admin) โปรเจกต์จะถูกสร้างอัตโนมัติตอน scan ครั้งแรกตาม `sonar.projectKey` ไม่ต้องกด Create project เอง และได้ Quality Gate default (IV Way) อัตโนมัติ
+
+ทางเลือก: สร้างโปรเจกต์เอง (Projects → Create project → Local project) แล้วใช้ **Project Analysis Token** แยกต่อ repo — ปลอดภัยกว่าแต่ต้องทำมือทุก repo
+
+> token มี 3 แบบ อย่าสลับกัน: `SONAR_ADMIN_TOKEN` (User token ของ admin) ใช้กับ `setup-quality-gate.sh` เท่านั้น · Global/Project Analysis Token ใช้เป็น `SONAR_TOKEN` ใน GitHub
 
 ## 6. ลง runner ให้ repo (ทีละ repo)
 
-GitHub repo → Settings → Actions → Runners → **New self-hosted runner** → ก๊อป token จากคำสั่ง `./config.sh ... --token XXXX` (อายุ ~1 ชม.)
+GitHub repo → Settings → Actions → Runners → **New self-hosted runner** → ก๊อปแค่ค่าหลัง `--token` (อายุ ~1 ชม.) **ไม่ต้องทำตามคำสั่ง download/`shasum`/`config.sh` ในหน้านั้น** สคริปต์ทำให้แล้ว (ถ้าจะทำมือบน Amazon Linux ใช้ `sha256sum` แทน `shasum`)
 
 ```bash
 sudo bash scripts/add-runner.sh <owner>/<repo> <TOKEN>
+# รับ URL เต็มได้:  sudo bash scripts/add-runner.sh https://github.com/<owner>/<repo> <TOKEN>
 ```
 
 ได้ runner ชื่อ `<host>-<owner>-<repo>` labels `self-hosted, linux, x64, sonar` รันเป็น systemd service (รีบูตแล้วกลับมาเอง) แต่ละ repo แยกโฟลเดอร์ใน `/opt/gha-runners/`
 
 ถอด runner: เอา removal token จากหน้า Runners → `sudo bash scripts/add-runner.sh --remove <owner>/<repo> <TOKEN>`
 
-> personal account ไม่มี runner ระดับ org ต้องลงทีละ repo ถ้าวันหน้าย้าย repo เข้า GitHub Organization จะลง runner ตัวเดียวใช้ร่วมทุก repo ได้ (runner group)
+- runner รันเป็น user `gha` (home `/home/gha`) ไฟล์ runner อยู่ `/opt/gha-runners/<owner>__<repo>/` log ดูด้วย `journalctl -u 'actions.runner.*' -f`
+- **repo ใน GitHub Organization** (เช่น `intervision2024`): ลง runner ระดับ org ครั้งเดียวใช้ได้ทุก repo — org → Settings → Actions → Runners → New runner แล้ว `sudo bash scripts/add-runner.sh https://github.com/<org> <TOKEN>` (ถ้า org มี public repo ให้ตั้ง runner group จำกัดเฉพาะ private repo)
+- personal account ไม่มี runner ระดับ org ต้องลงทีละ repo
 
 ## 7. ใส่ workflow ใน repo (ไม่แตะ CI เดิม)
 
 1. ก๊อป `templates/.github/workflows/sonar.yml` → `.github/workflows/sonar.yml` ของ repo (ไฟล์ใหม่แยก ไม่แก้ workflow เดิม)
 2. ก๊อป `templates/sonar-project.properties` → root ของ repo แก้ `sonar.projectKey` + paths (มีตัวอย่าง monorepo NestJS + Next.js)
-3. ให้ test ออก lcov: Jest `coverageReporters: ['text-summary','lcov']` / Vitest `coverage.reporter: ['text-summary','lcov']`
+3. workflow รัน test **ก่อน** scan เสมอ (Sonar ไม่รัน test เอง อ่านแค่ `coverage/lcov.info`): ใช้ `npm run test:cov` ถ้ามี (NestJS มีให้) ไม่งั้น `npm test -- --coverage` · Jest ค่า default ออก lcov อยู่แล้ว ถ้าตั้ง `coverageReporters` เองต้องมี `'lcov'` / Vitest `coverage.reporter: ['text-summary','lcov']`
+   - `sonar.sources` กับ `sonar.tests` ใช้ `src` ร่วมกันได้ แต่ต้องใส่ pattern ไฟล์ test ใน `sonar.exclusions` ด้วย (template ใส่ให้แล้ว) ไม่งั้น scan error ว่าไฟล์ถูก index ซ้ำ
 4. ปรับ step install/test ใน workflow ให้ตรง package manager (npm/pnpm/yarn) และ `.nvmrc`
 5. Repo → Settings → Secrets and variables → Actions:
-   - Secret `SONAR_TOKEN` = project analysis token
+   - Secret `SONAR_TOKEN` = Global (หรือ Project) Analysis Token
    - Secret `SONAR_HOST_URL` = `http://localhost:9000`
 6. push เข้า main (หรือกด Run workflow) → ดูผลใน SonarQube
 
@@ -169,6 +178,8 @@ systemctl list-units 'actions.runner.*'
 | อาการ | แก้ |
 |---|---|
 | container sonarqube restart วน, log มี `max virtual memory areas vm.max_map_count` | รัน `setup-ec2.sh` ใหม่ / `sysctl vm.max_map_count` |
+| `Invalid configuration provided for token` ตอน add-runner | token หมดอายุ/ใช้ token ผิดหน้า (repo vs org) หรือก๊อปมาทั้งบรรทัด ให้ใส่แค่ค่าหลัง `--token` ขอ token ใหม่แล้วรันซ้ำ (สคริปต์ตัดช่องว่าง/CR ให้แล้ว) |
+| `File ... can't be indexed twice` | ใส่ pattern ไฟล์ test ใน `sonar.exclusions` |
 | job ค้าง "Waiting for a runner" | runner offline: `systemctl status 'actions.runner.*'` หรือ labels ไม่ตรง `[self-hosted, sonar]` |
 | Coverage 0% | ไม่มี `coverage/lcov.info` หรือ path ใน `sonar.javascript.lcov.reportPaths` ผิด / path ใน lcov เป็น absolute จากเครื่องอื่น |
 | `Not authorized` ตอน scan | `SONAR_TOKEN` ผิด/หมดอายุ หรือเป็น token ของโปรเจกต์อื่น |
