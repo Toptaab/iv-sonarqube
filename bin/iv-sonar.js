@@ -184,6 +184,8 @@ function detectApp(root, dir) {
     kind,
     runner,
     hasTestCov: Boolean(scripts['test:cov']),
+    vitestVersion: (deps.vitest || '').replace(/^[^\d]*/, '') || null,
+    vitestProvider: deps['@vitest/coverage-v8'] ? 'v8' : deps['@vitest/coverage-istanbul'] ? 'istanbul' : null,
     hasTest: Boolean(scripts.test) && !/no test specified/.test(scripts.test || ''),
     prisma: Boolean(deps.prisma || deps['@prisma/client']) || exists(root, join(dir, 'prisma/schema.prisma')),
     sources,
@@ -259,7 +261,8 @@ function testCommand(pm, app) {
   }
   if (app.runner === 'vitest') {
     const script = app.hasTestCov ? 'test:cov' : 'test';
-    return `${cd}${run} ${script}${sep} --run --coverage --coverage.reporter=lcov --coverage.reporter=text-summary`;
+    const include = app.sources.map((d) => `'--coverage.include=${app.dir === '.' ? d : path.posix.relative(app.dir, d)}/**'`).join(' ');
+    return `${cd}${run} ${script}${sep} --run --coverage --coverage.reporter=lcov --coverage.reporter=text-summary ${include}`;
   }
   if (app.hasTestCov) return `${cd}${run} test:cov`;
   return null;
@@ -276,7 +279,16 @@ function workflow(ctx) {
   if (pm === 'pnpm') {
     pre.push(`      - uses: ${V.pnpmSetup}${pnpmVersion ? `\n        with:\n          version: ${pnpmVersion} # no "packageManager" in package.json; adjust if needed` : ''}`);
   }
-  if (pm === 'yarn') pre.push(`      - name: Enable Corepack (yarn)\n        run: corepack enable`);
+  // yarn is not on the self-hosted runner and setup-node's yarn cache needs it, so: node first, then yarn.
+  // Corepack is not relied on for yarn classic (Node >= 25 no longer bundles it).
+  const post = [];
+  if (pm === 'yarn') {
+    post.push(ctx.yarnBerry
+      ? `      - name: Install Yarn (berry via Corepack)\n        run: npm install -g corepack && corepack enable`
+      : `      - name: Install Yarn (classic)\n        run: npm install -g yarn@1`);
+  }
+  const cacheLine = pm === 'yarn' ? '' : `\n          cache: ${pm}`;
+  const add = { npm: 'npm install --no-save', pnpm: 'pnpm add -D', yarn: ctx.yarnBerry ? 'yarn add -D' : 'yarn add -D --ignore-scripts' }[pm];
 
   const steps = [];
   const prismaApps = apps.filter((a) => a.prisma);
@@ -285,6 +297,13 @@ function workflow(ctx) {
         env:
           DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy_db
         run: ${a.dir === '.' ? '' : `cd ${a.dir} && `}npx prisma generate`);
+  }
+  for (const a of apps.filter((x) => x.runner === 'vitest' && !x.vitestProvider)) {
+    const ver = a.vitestVersion ? `@${a.vitestVersion}` : '';
+    steps.push(`      # @vitest/coverage-v8 is not in package.json; installed here so --coverage works.
+      # Better: add it to devDependencies in the repo, then delete this step.
+      - name: Add Vitest coverage provider${apps.length > 1 ? ` (${a.dir})` : ''}
+        run: ${a.dir === '.' ? '' : `cd ${a.dir} && `}${add} @vitest/coverage-v8${ver}`);
   }
   const testable = apps.map((a) => [a, testCommand(pm, a)]).filter(([, c]) => c);
   for (const [a, cmd] of testable) {
@@ -334,10 +353,9 @@ jobs:
 
 ${pre.length ? pre.join('\n\n') + '\n\n' : ''}      - uses: ${V.setupNode}
         with:
-          ${nodeLine}
-          cache: ${pm}
+          ${nodeLine}${cacheLine}
 
-      - name: Install
+${post.length ? post.join('\n\n') + '\n\n' : ''}      - name: Install
         run: ${install}
 
 ${steps.join('\n\n')}
@@ -393,7 +411,7 @@ function init(opts) {
   const warn = [...notes];
   for (const a of apps) {
     if (!a.runner) warn.push(`${a.dir}: no jest/vitest found, no coverage for this package.`);
-    if (a.runner === 'vitest') warn.push(`${a.dir}: vitest needs @vitest/coverage-v8 (or -istanbul) installed for --coverage.`);
+    if (a.runner === 'vitest' && !a.vitestProvider) warn.push(`${a.dir}: @vitest/coverage-v8 missing; workflow installs it on the fly. Better: add it as a devDependency (same version as vitest).`);
   }
   if (mono) warn.push('monorepo: check that one root install covers every package (workspaces) and that each test command works from its folder.');
   if (warn.length) console.log('\n  warnings:\n' + warn.map((w) => `  ! ${w}`).join('\n'));
