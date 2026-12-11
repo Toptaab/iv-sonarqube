@@ -179,6 +179,8 @@ systemctl list-units 'actions.runner.*'
 |---|---|
 | container sonarqube restart วน, log มี `max virtual memory areas vm.max_map_count` | รัน `setup-ec2.sh` ใหม่ / `sysctl vm.max_map_count` |
 | `Invalid configuration provided for token` ตอน add-runner | token หมดอายุ/ใช้ token ผิดหน้า (repo vs org) หรือก๊อปมาทั้งบรรทัด ให้ใส่แค่ค่าหลัง `--token` ขอ token ใหม่แล้วรันซ้ำ (สคริปต์ตัดช่องว่าง/CR ให้แล้ว) |
+| scan-action error `failed to start gpg-agent` / `No dirmngr` / `Failed to import SonarSource public key` | Amazon Linux 2023 มี gnupg แบบ minimal: `sudo dnf swap -y gnupg2-minimal gnupg2-full` (setup-ec2.sh เวอร์ชันใหม่ทำให้แล้ว) แล้ว re-run job |
+| `npm ci` พังตอน build `bcrypt` (node-gyp) | ลง `gcc-c++ make python3` (Ubuntu: `build-essential python3`) — setup-ec2.sh ทำให้แล้ว |
 | `File ... can't be indexed twice` | ใส่ pattern ไฟล์ test ใน `sonar.exclusions` |
 | job ค้าง "Waiting for a runner" | runner offline: `systemctl status 'actions.runner.*'` หรือ labels ไม่ตรง `[self-hosted, sonar]` |
 | Coverage 0% | ไม่มี `coverage/lcov.info` หรือ path ใน `sonar.javascript.lcov.reportPaths` ผิด / path ใน lcov เป็น absolute จากเครื่องอื่น |

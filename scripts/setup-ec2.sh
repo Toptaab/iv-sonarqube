@@ -13,7 +13,11 @@ RUNNER_USER="${RUNNER_USER:-gha}"
 echo "==> Installing Docker + Compose plugin ($ID $VERSION_ID)"
 case "$ID" in
   amzn)
-    dnf install -y docker git jq tar gzip libicu
+    # unzip/tar/git: actions + scanner; libicu: runner; gcc-c++/make/python3: native npm modules (bcrypt)
+    dnf install -y docker git jq tar gzip unzip libicu gcc-c++ make python3
+    # AL2023 ships gnupg2-minimal (no gpg-agent/dirmngr); sonarqube-scan-action needs full gpg
+    # to verify the scanner signature ("No dirmngr" / "failed to start gpg-agent").
+    rpm -q gnupg2-full >/dev/null 2>&1 || dnf swap -y gnupg2-minimal gnupg2-full
     if ! docker compose version >/dev/null 2>&1; then
       arch="$(uname -m)"   # x86_64 | aarch64
       mkdir -p /usr/local/lib/docker/cli-plugins
@@ -24,7 +28,7 @@ case "$ID" in
     ;;
   ubuntu)
     apt-get update -y
-    apt-get install -y ca-certificates curl git jq tar gzip
+    apt-get install -y ca-certificates curl git jq tar gzip unzip gnupg dirmngr build-essential python3
     if ! command -v docker >/dev/null 2>&1; then
       install -m 0755 -d /etc/apt/keyrings
       curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
