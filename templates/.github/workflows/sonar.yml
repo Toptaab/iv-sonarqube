@@ -11,7 +11,8 @@
 #
 # SECURITY: never use a self-hosted runner on a PUBLIC repo. Fork PRs are skipped below anyway.
 
-name: SonarQube
+name: Sonar
+run-name: "Sonar · ${{ github.ref_name }} · ${{ github.event.pull_request.title || github.event.head_commit.message || format('manual run by {0}', github.actor) }}"
 
 on:
   push:
@@ -56,12 +57,20 @@ jobs:
           test -f coverage/lcov.info || echo "::warning::coverage/lcov.info not found; check sonar.javascript.lcov.reportPaths"
         continue-on-error: true # still scan when tests fail; coverage will just be lower
 
+      # Version shown in SonarQube > Activity (from package.json); commit sha is attached to the analysis too.
+      - name: Analysis metadata
+        id: meta
+        run: echo "version=$(node -p "require('./package.json').version || '0.0.0'")" >> "$GITHUB_OUTPUT"
+
       - name: SonarQube scan
         uses: SonarSource/sonarqube-scan-action@v8.5.1
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
-        # Later, to make the Quality Gate fail this job (and then drop continue-on-error above):
-        # with:
-        #   args: >
+        with:
+          args: >
+            -Dsonar.projectVersion=${{ steps.meta.outputs.version }}
+            -Dsonar.analysis.sha=${{ github.sha }}
+            -Dsonar.analysis.runUrl=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        # To make the quality gate fail this job later, add to args (then drop continue-on-error above):
         #     -Dsonar.qualitygate.wait=true

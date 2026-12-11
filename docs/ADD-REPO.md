@@ -181,9 +181,10 @@ Vitest ต้องตั้ง `test.coverage.reporter: ['text-summary', 'lcov'
 
 ### 6. ดูผล
 
-1. **GitHub → Actions → SonarQube** → step `SonarQube scan` ต้องจบด้วย `EXECUTION SUCCESS`
+1. **GitHub → Actions → Sonar** (ชื่อ run เป็น `Sonar · <branch> · <commit message>`) → step `SonarQube scan` ต้องจบด้วย `EXECUTION SUCCESS`
 2. **SonarQube → Administration → Projects → Background Tasks** → task ของ `iv-<repo>` ต้องเป็น **Success** (scanner ส่งเสร็จ แต่ server ประมวลผลต่ออีกพัก)
 3. **Projects** → `iv-<repo>` → ดู Quality Gate, coverage, issues
+   - แท็บ **Activity** แสดง version จาก `package.json` (`sonar.projectVersion`) ของแต่ละรอบ ถ้าตั้ง New Code = "Previous version" ให้ bump version ใน package.json ตอนออก release
 4. ครั้งแรกทุกอย่างเป็น "overall code" — Quality Gate จะเริ่มวัด "new code" จาก scan ถัด ๆ ไป
 
 ---

@@ -332,7 +332,8 @@ function workflow(ctx) {
 # SonarQube Community Build keeps ONE branch per project, so only main is scanned.
 # SECURITY: never use a self-hosted runner on a PUBLIC repo.
 
-name: SonarQube
+name: Sonar
+run-name: "Sonar · \${{ github.ref_name }} · \${{ github.event.pull_request.title || github.event.head_commit.message || format('manual run by {0}', github.actor) }}"
 
 on:
   push:
@@ -366,14 +367,22 @@ ${post.length ? post.join('\n\n') + '\n\n' : ''}      - name: Install
 
 ${steps.join('\n\n')}
 
+      # Version shown in SonarQube > Activity (from package.json); commit sha is attached to the analysis too.
+      - name: Analysis metadata
+        id: meta
+        run: echo "version=$(node -p "require('./package.json').version || '0.0.0'")" >> "$GITHUB_OUTPUT"
+
       - name: SonarQube scan
         uses: ${V.scan}
         env:
           SONAR_TOKEN: \${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: \${{ secrets.SONAR_HOST_URL }}
-        # To make the quality gate fail this job later (then drop continue-on-error above):
-        # with:
-        #   args: >
+        with:
+          args: >
+            -Dsonar.projectVersion=\${{ steps.meta.outputs.version }}
+            -Dsonar.analysis.sha=\${{ github.sha }}
+            -Dsonar.analysis.runUrl=\${{ github.server_url }}/\${{ github.repository }}/actions/runs/\${{ github.run_id }}
+        # To make the quality gate fail this job later, add to args (then drop continue-on-error above):
         #     -Dsonar.qualitygate.wait=true
 `;
 }
@@ -448,7 +457,7 @@ Next steps (docs/ADD-REPO.md in github.com/Toptaab/iv-sonarqube):
   2. EC2 (sudo -i):  cd /opt/iv-sonarqube && git pull && bash scripts/add-runner.sh <owner>/${repo} <TOKEN>
      token: repo > Settings > Actions > Runners > New self-hosted runner (value after --token)
   3. Repo secrets:  SONAR_TOKEN = Global Analysis Token,  SONAR_HOST_URL = http://localhost:9000
-  4. After merge: Actions > SonarQube shows "EXECUTION SUCCESS", then SonarQube > Projects > ${ctx.key}
+  4. After merge: Actions > Sonar shows "EXECUTION SUCCESS", then SonarQube > Projects > ${ctx.key}
   Repo must be PRIVATE (self-hosted runner).`);
   if (!opts.dryRun && wrote === 0) process.exitCode = 0;
 }
