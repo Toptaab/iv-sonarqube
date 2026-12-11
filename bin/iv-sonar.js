@@ -218,7 +218,13 @@ function properties(ctx) {
   const tests = uniq(apps.flatMap((a) => a.tests));
   const lcov = apps.filter((a) => a.runner).map((a) => a.lcov);
 
-  const excl = ['**/node_modules/**', '**/dist/**', '**/build/**', '**/coverage/**', '**/*.d.ts'];
+  const excl = ['**/node_modules/**', '**/dist/**', '**/build/**', '**/coverage/**', '**/*.d.ts', '**/__mocks__/**'];
+  // test helpers living inside source dirs (vitest setup, msw handlers) are not product code
+  for (const src of sources) {
+    for (const helper of ['test', 'tests', 'mocks', '__tests__']) {
+      if (isDir(ctx.root, join(src, helper))) excl.push(`${join(src, helper)}/**`);
+    }
+  }
   if (kinds.has('next')) excl.push('**/.next/**', '**/out/**', '**/public/**');
   if (apps.some((a) => a.prisma)) excl.push('**/prisma/migrations/**', '**/generated/**');
 
@@ -262,7 +268,7 @@ function testCommand(pm, app) {
   if (app.runner === 'vitest') {
     const script = app.hasTestCov ? 'test:cov' : 'test';
     const include = app.sources.map((d) => `'--coverage.include=${app.dir === '.' ? d : path.posix.relative(app.dir, d)}/**'`).join(' ');
-    return `${cd}${run} ${script}${sep} --run --coverage --coverage.reporter=lcov --coverage.reporter=text-summary ${include}`;
+    return `${cd}${run} ${script}${sep} --run --coverage --coverage.reportOnFailure --coverage.reporter=lcov --coverage.reporter=text-summary ${include}`;
   }
   if (app.hasTestCov) return `${cd}${run} test:cov`;
   return null;
