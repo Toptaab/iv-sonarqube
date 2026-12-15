@@ -37,6 +37,11 @@ function parseArgs(argv) {
     else if (a === '--pm') o.pm = val();
     else if (a === '--node') o.node = val();
     else if (a === '--dir') o.dir = val();
+    else if (a === '--month') o.month = val();
+    else if (a === '--out') o.out = val();
+    else if (a === '--url') o.url = val();
+    else if (a === '--author') o.author = val();
+    else if (a === '--pdf') o.pdf = true;
     else if (a === '-h' || a === '--help') o.cmd = 'help';
     else if (!o.cmd) o.cmd = a;
     else die(`unknown argument: ${a}`);
@@ -49,7 +54,15 @@ function die(msg) {
   process.exit(1);
 }
 
-const HELP = `iv-sonar init  -- generate SonarQube files for the repo in the current directory
+const HELP = `iv-sonar report -- monthly executive report (Thai) from the SonarQube API
+  needs the SSM port-forward to :9000 and SONAR_REPORT_TOKEN in ./.env
+  --month YYYY-MM   report month (default: this month)
+  --out <dir>       output folder (default: ./reports)
+  --url <url>       SonarQube URL (default: SONAR_URL or http://localhost:9000)
+  --author <text>   "Prepared by" line (default: ฝ่ายพัฒนาระบบ)
+  --pdf             also convert to PDF (needs LibreOffice)
+
+iv-sonar init  -- generate SonarQube files for the repo in the current directory
 
   --dry-run, -n     print what would be written, change nothing
   --force, -f       overwrite existing sonar-project.properties / sonar.yml
@@ -467,6 +480,10 @@ if (!opts.cmd || opts.cmd === 'help') {
   console.log(HELP);
 } else if (opts.cmd === 'init') {
   init(opts);
+} else if (opts.cmd === 'report') {
+  require('../lib/report')
+    .report(opts)
+    .catch((e) => die(e.message));
 } else {
-  die(`unknown command "${opts.cmd}" (try: init --dry-run)`);
+  die(`unknown command "${opts.cmd}" (try: init --dry-run, report)`);
 }

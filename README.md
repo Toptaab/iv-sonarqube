@@ -177,6 +177,16 @@ systemctl list-units 'actions.runner.*'
 - ประหยัดค่าเครื่อง: **AWS Instance Scheduler** หรือ EventBridge Scheduler start/stop นอกเวลางาน (เช่น 08:00–20:00 จ.–ศ.) — ตอนเครื่องปิด job sonar จะ queue รอ (สูงสุด 24 ชม.) แล้วถูก cancel ซึ่งไม่กระทบ CI เดิมเพราะเป็น workflow แยก
 - Community Build ออกใหม่ทุกเดือน อัปเกรดทีละเวอร์ชันตาม release notes
 
+## 10. รายงานรายเดือนสำหรับผู้บริหาร
+
+รันจาก Mac ผ่าน SSM port-forward ได้ไฟล์ Word รูปแบบเอกสาร Inter Vision:
+
+```bash
+npx --yes github:Toptaab/iv-sonarqube#main report --month 2026-12
+```
+
+ตั้งค่า token + รายละเอียด: [docs/REPORT.md](docs/REPORT.md)
+
 ## Troubleshooting
 
 | อาการ | แก้ |
