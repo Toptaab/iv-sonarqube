@@ -43,6 +43,7 @@ function parseArgs(argv) {
     else if (a === '--url') o.url = val();
     else if (a === '--author') o.author = val();
     else if (a === '--pdf') o.pdf = true;
+    else if (a === '--list') o.list = true;
     else if (a === '-h' || a === '--help') o.cmd = 'help';
     else if (!o.cmd) o.cmd = a;
     else die(`unknown argument: ${a}`);
@@ -59,6 +60,7 @@ const HELP = `iv-sonar report -- monthly executive report (Thai) from the SonarQ
   needs the SSM port-forward to :9000 and SONAR_REPORT_TOKEN in ./.env
   --month YYYY-MM   report month (default: this month)
   --project <key>   only these projects (key or name; repeat or comma-separate)
+  --list            print project keys and names, then exit
   --out <dir>       output folder (default: ./reports)
   --url <url>       SonarQube URL (default: SONAR_URL or http://localhost:9000)
   --author <text>   "Prepared by" line (default: ฝ่ายพัฒนาระบบ)
