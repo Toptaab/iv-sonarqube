@@ -38,6 +38,7 @@ function parseArgs(argv) {
     else if (a === '--node') o.node = val();
     else if (a === '--dir') o.dir = val();
     else if (a === '--month') o.month = val();
+    else if (a === '--project' || a === '-p') (o.project = o.project || []).push(val());
     else if (a === '--out') o.out = val();
     else if (a === '--url') o.url = val();
     else if (a === '--author') o.author = val();
@@ -57,6 +58,7 @@ function die(msg) {
 const HELP = `iv-sonar report -- monthly executive report (Thai) from the SonarQube API
   needs the SSM port-forward to :9000 and SONAR_REPORT_TOKEN in ./.env
   --month YYYY-MM   report month (default: this month)
+  --project <key>   only these projects (key or name; repeat or comma-separate)
   --out <dir>       output folder (default: ./reports)
   --url <url>       SonarQube URL (default: SONAR_URL or http://localhost:9000)
   --author <text>   "Prepared by" line (default: ฝ่ายพัฒนาระบบ)

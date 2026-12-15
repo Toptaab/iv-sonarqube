@@ -56,6 +56,7 @@ aws ssm start-session --target <INSTANCE_ID> --region ap-southeast-7 \
 cd ~/sonar-reports
 npx --yes github:Toptaab/iv-sonarqube#main report                  # เดือนปัจจุบัน
 npx --yes github:Toptaab/iv-sonarqube#main report --month 2026-12  # ระบุเดือน
+npx --yes github:Toptaab/iv-sonarqube#main report --project iv-task-management-backend  # เฉพาะโปรเจกต์
 ```
 
 ผลลัพธ์อยู่ใน `reports/`:
@@ -71,6 +72,7 @@ npx --yes github:Toptaab/iv-sonarqube#main report --month 2026-12  # ระบ�
 | flag | ความหมาย |
 |---|---|
 | `--month YYYY-MM` | เดือนที่ต้องการ (ค่าเริ่มต้น = เดือนนี้ เวลาไทย) |
+| `--project KEY` | เฉพาะโปรเจกต์ที่ระบุ (ใส่ key หรือชื่อก็ได้ หลายตัวคั่นด้วย `,` หรือใส่ซ้ำหลายครั้ง) ชื่อไฟล์จะต่อท้ายด้วย key |
 | `--out DIR` | โฟลเดอร์ผลลัพธ์ (ค่าเริ่มต้น `reports`) |
 | `--url URL` | SonarQube URL (แทน `SONAR_URL`) |
 | `--author NAME` | ชื่อผู้จัดทำบนปก |
