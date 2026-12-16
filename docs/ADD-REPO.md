@@ -201,6 +201,7 @@ Vitest ต้องตั้ง `test.coverage.reporter: ['text-summary', 'lcov'
 | คำสั่งไม่มีสิทธิ์ / หาไฟล์ไม่เจอหลังเข้า SSM | SSM เข้ามาเป็น `ssm-user` → `sudo -i` ก่อน, repo อยู่ `/opt/iv-sonarqube`, runner อยู่ใต้ `/home/gha` หรือ `/opt/gha-runners` |
 | job ค้าง `Waiting for a runner` | เครื่องปิดตาม schedule / runner offline (`systemctl list-units 'actions.runner.*'`) / label ไม่ใช่ `sonar` |
 | Coverage 0% | ไม่มี `coverage/lcov.info` (test ไม่ได้รันหรือ coverageDirectory ไปที่อื่น) หรือ path ใน `sonar.javascript.lcov.reportPaths` ผิด |
+| `PrismaConfigEnvError: Cannot resolve environment variable: DATABASE_URL` | Prisma 7 อ่าน `prisma.config.ts` ตั้งแต่ตอน install (postinstall) → ใส่ `env: DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy_db` ที่ระดับ job (ใต้ `continue-on-error` ของ job) ไม่ต้องต่อ DB จริง; ถ้า config ใช้ตัวแปรอื่น (`DIRECT_URL`, `SHADOW_DATABASE_URL`) ใส่ dummy เพิ่มเหมือนกัน |
 | `npm ci` พังตอน build `bcrypt` | ต้องมี `gcc-c++ make python3` (setup-ec2.sh ทำให้แล้ว) |
 | test พังบางตัว | ไม่หยุด scan (`continue-on-error`) แต่ coverage จะต่ำกว่าจริง ควรแก้ test |
 

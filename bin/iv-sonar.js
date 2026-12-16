@@ -317,8 +317,6 @@ function workflow(ctx) {
   const prismaApps = apps.filter((a) => a.prisma);
   for (const a of prismaApps) {
     steps.push(`      - name: Generate Prisma Client${apps.length > 1 ? ` (${a.dir})` : ''}
-        env:
-          DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy_db
         run: ${a.dir === '.' ? '' : `cd ${a.dir} && `}npx prisma generate`);
   }
   for (const a of apps.filter((x) => x.runner === 'vitest' && !x.vitestProvider)) {
@@ -331,9 +329,7 @@ function workflow(ctx) {
   const testable = apps.map((a) => [a, testCommand(pm, a)]).filter(([, c]) => c);
   for (const [a, cmd] of testable) {
     steps.push(`      # Must run BEFORE the scan: Sonar only reads ${a.lcov}, it does not run tests.
-      - name: Tests with coverage${apps.length > 1 ? ` (${a.dir})` : ''}${a.prisma ? `
-        env:
-          DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy_db` : ''}
+      - name: Tests with coverage${apps.length > 1 ? ` (${a.dir})` : ''}
         run: ${cmd}
         continue-on-error: true # failing tests still produce coverage; the scan still runs`);
   }
@@ -369,7 +365,11 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: [self-hosted, sonar]
     timeout-minutes: 30
-    continue-on-error: true # remove once the team trusts the quality gate
+    continue-on-error: true # remove once the team trusts the quality gate${prismaApps.length ? `
+    env:
+      # Prisma reads DATABASE_URL while loading prisma.config.ts / schema, even in
+      # install scripts (postinstall: prisma generate). Nothing connects to it here.
+      DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy_db` : ''}
     steps:
       - uses: ${V.checkout}
         with:
